@@ -281,6 +281,25 @@ jobs:
         env:
           REPORT_PATH: ${{ steps.reports.outputs.report-path }}
 
+      - name: Coverage badge
+        id: badge
+        uses: ./
+        with:
+          schema: 'http://127.0.0.1:5001/openapi.json'
+          authorization: 'Bearer ${{ env.ACCESS_TOKEN }}'
+          coverage-badge: 'true'
+          coverage-artifact-name: 'schema-coverage-badge'
+          coverage-pr-comment: 'false'
+          coverage-step-summary: 'false'
+          args: '--include-name-regex success'
+
+      - name: Verify coverage badge
+        run: |
+          test "$BADGE_PATH" = "schema-coverage-badge.svg"
+          grep -q '<svg' "$BADGE_PATH"
+        env:
+          BADGE_PATH: ${{ steps.badge.outputs.coverage-badge-path }}
+
   cross-os:
     strategy:
       fail-fast: false
