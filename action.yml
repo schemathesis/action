@@ -61,6 +61,14 @@ inputs:
     description: 'Write coverage summary to the workflow step summary'
     required: false
     default: 'true'
+  coverage-badge:
+    description: 'Write an SVG coverage badge. The metric and label come from `[reports.badge]` in `tracecov.toml`'
+    required: false
+    default: 'false'
+  coverage-badge-path:
+    description: 'Path to save the SVG coverage badge (relative to workspace root)'
+    required: false
+    default: 'schema-coverage-badge.svg'
   report:
     description: 'Comma-separated report formats to write to `schemathesis-report/` and upload as a workflow artifact (e.g. `junit,json`)'
     required: false
@@ -76,6 +84,9 @@ outputs:
   coverage-report-url:
     description: 'URL of the uploaded HTML coverage report artifact. Empty when coverage or the upload is off.'
     value: ${{ steps.upload.outputs.artifact-url }}
+  coverage-badge-path:
+    description: 'Path to the SVG coverage badge. Empty when the badge is off or was not written.'
+    value: ${{ steps.badge.outputs.path }}
   report-path:
     description: 'Directory with the reports, empty when `report` is not set'
     value: ${{ inputs.report != '' && 'schemathesis-report' || '' }}
@@ -180,6 +191,10 @@ runs:
         if [[ "$COVERAGE" == "true" ]]; then
           export SCHEMATHESIS_COVERAGE_FORMAT="html,markdown"
           export SCHEMATHESIS_COVERAGE_REPORT_HTML_PATH="$COVERAGE_REPORT_PATH"
+          if [[ "$COVERAGE_BADGE" == "true" ]]; then
+            SCHEMATHESIS_COVERAGE_FORMAT+=",badge"
+            export SCHEMATHESIS_COVERAGE_REPORT_BADGE_PATH="$COVERAGE_BADGE_PATH"
+          fi
           export SCHEMATHESIS_COVERAGE_REPORT_MARKDOWN_PATH="$TMP_DIR/coverage.md"
           if [[ "$EVENT" == "pull_request" || "$EVENT" == "pull_request_target" ]]; then
             export SCHEMATHESIS_COVERAGE_MARKDOWN_IS_PULL_REQUEST="true"
@@ -238,6 +253,8 @@ runs:
         AUTHORIZATION: ${{ inputs.authorization }}
         COVERAGE: ${{ steps.target.outputs.coverage }}
         COVERAGE_REPORT_PATH: ${{ inputs.coverage-report-path }}
+        COVERAGE_BADGE: ${{ inputs.coverage-badge }}
+        COVERAGE_BADGE_PATH: ${{ inputs.coverage-badge-path }}
         FAILURES_SUMMARY: ${{ inputs.failures-step-summary }}
         EVENT: ${{ github.event_name }}
         TMP_DIR: ${{ steps.tmp.outputs.dir }}
@@ -291,6 +308,17 @@ runs:
         COVERAGE: ${{ steps.target.outputs.coverage }}
         STEP_SUMMARY: ${{ inputs.coverage-step-summary }}
         TMP_DIR: ${{ steps.tmp.outputs.dir }}
+    - id: badge
+      if: always()
+      run: |
+        if [[ "$COVERAGE" == "true" && "$COVERAGE_BADGE" == "true" && -f "$COVERAGE_BADGE_PATH" ]]; then
+          echo "path=$COVERAGE_BADGE_PATH" >> "$GITHUB_OUTPUT"
+        fi
+      shell: bash
+      env:
+        COVERAGE: ${{ steps.target.outputs.coverage }}
+        COVERAGE_BADGE: ${{ inputs.coverage-badge }}
+        COVERAGE_BADGE_PATH: ${{ inputs.coverage-badge-path }}
     - id: upload
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: always() && steps.target.outputs.coverage == 'true' && inputs['coverage-report'] == 'true'

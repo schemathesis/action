@@ -47,6 +47,9 @@ Run [Schemathesis](https://github.com/schemathesis/schemathesis) property-based 
     coverage-pr-comment: 'true'
     # Add the coverage summary to the job summary (default: true)
     coverage-step-summary: 'true'
+    # Write an SVG coverage badge (default: false)
+    coverage-badge: 'false'
+    coverage-badge-path: 'schema-coverage-badge.svg'
     # List the failures found by Schemathesis in the job summary (default: true)
     failures-step-summary: 'true'
 ```
@@ -130,6 +133,47 @@ To turn coverage off:
     coverage: 'false'
 ```
 
+### Coverage badge
+
+`coverage-badge: 'true'` writes an SVG badge with one coverage figure, for your README. It shows keyword coverage unless you pick another metric in `tracecov.toml`:
+
+```toml
+[reports.badge]
+metric = "operations"
+label = "API Coverage"
+```
+
+The action writes the badge and leaves publishing to you. This workflow commits it to its own branch after each run on `main`:
+
+```yaml
+jobs:
+  test:
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: schemathesis/action@v3
+        with:
+          schema: 'http://example.com/api/openapi.json'
+          coverage-badge: 'true'
+      - name: Publish the coverage badge
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && hashFiles('schema-coverage-badge.svg') != '' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin tracecov-badge && git worktree add badge FETCH_HEAD || git worktree add --orphan -b tracecov-badge badge
+          cp schema-coverage-badge.svg badge/
+          cd badge
+          git add schema-coverage-badge.svg
+          git diff --cached --quiet || (git commit -m "Update coverage badge" && git push origin HEAD:tracecov-badge)
+```
+
+Then show it in your README, with `OWNER/REPO` replaced by your repository:
+
+```markdown
+![API Coverage](https://raw.githubusercontent.com/OWNER/REPO/tracecov-badge/schema-coverage-badge.svg)
+```
+
 ### Running the action more than once
 
 Each run uploads an artifact, and artifact names must be unique within a workflow run. Give each run its own name:
@@ -153,6 +197,7 @@ Each artifact name gets its own PR comment, labelled with that name. Set `covera
 | Output | Description |
 | --- | --- |
 | `coverage-report-url` | URL of the uploaded HTML coverage report artifact. Empty when `coverage` or `coverage-report` is `'false'`. |
+| `coverage-badge-path` | Path to the SVG coverage badge. Empty when `coverage-badge` is `'false'` or the badge was not written. |
 | `report-path` | Directory with the reports. Empty when `report` is not set. |
 | `report-url` | URL of the uploaded report artifact. Empty when `report` is not set. |
 
