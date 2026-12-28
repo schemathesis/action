@@ -401,3 +401,31 @@ jobs:
         with:
           schema: 'apps/grpc/greeter.binpb'
           base-url: 'grpc://127.0.0.1:50051'
+
+  soap:
+    runs-on: ubuntu-22.04
+    name: Test SOAP
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Start the SOAP service in the background
+      - run: python3 apps/soap/app.py &
+
+      # Coverage stays at its default, so this passes only if the action skips tracecov for SOAP
+      - name: WSDL from the service
+        uses: ./
+        with:
+          schema: 'http://127.0.0.1:5002/greeter?wsdl'
+
+      - name: Verify no coverage report for SOAP
+        run: test ! -f schema-coverage.html
+
+      - name: WSDL from a file
+        uses: ./
+        with:
+          schema: 'apps/soap/greeter.wsdl'
+          base-url: 'http://127.0.0.1:5002/greeter'

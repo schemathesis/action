@@ -1,6 +1,6 @@
 # Schemathesis GitHub Action
 
-Run [Schemathesis](https://github.com/schemathesis/schemathesis) property-based tests against your OpenAPI, GraphQL or gRPC API.
+Run [Schemathesis](https://github.com/schemathesis/schemathesis) property-based tests against your OpenAPI, GraphQL, gRPC or SOAP API.
 
 ```yaml
 - uses: schemathesis/action@v3
@@ -94,6 +94,23 @@ Point `schema` at a server with reflection enabled, or at a descriptor set and p
 ```
 
 The action installs the `grpc` extra when `schema` starts with `grpc://` or `grpcs://`, or ends with `.binpb`, `.pb`, `.protoset` or `.desc`. gRPC needs Schemathesis 4.33.0 or later. Coverage reports are skipped for gRPC, since tracecov does not support it.
+
+## SOAP
+
+Point `schema` at a WSDL URL, or at a WSDL file and pass the service address in `base-url`:
+
+```yaml
+- uses: schemathesis/action@v3
+  with:
+    schema: 'http://127.0.0.1:8080/orders?wsdl'
+
+- uses: schemathesis/action@v3
+  with:
+    schema: 'orders.wsdl'
+    base-url: 'http://127.0.0.1:8080/orders'
+```
+
+The action installs the `soap` extra when `schema` ends with `.wsdl`, `?wsdl` or `?singleWsdl`. SOAP needs a Schemathesis version later than 4.36.5. Coverage reports are skipped for SOAP, since tracecov does not support it.
 
 ## Coverage reports
 
