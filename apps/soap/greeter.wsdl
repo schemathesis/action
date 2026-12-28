@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions name="Greeter" targetNamespace="urn:greeter" xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:tns="urn:greeter" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <types>
+    <xs:schema targetNamespace="urn:greeter" elementFormDefault="qualified">
+      <xs:element name="SayHello">
+        <xs:complexType><xs:sequence><xs:element name="name" type="xs:string"/></xs:sequence></xs:complexType>
+      </xs:element>
+      <xs:element name="SayHelloResponse">
+        <xs:complexType><xs:sequence><xs:element name="message" type="xs:string"/></xs:sequence></xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </types>
+  <message name="SayHelloRequest"><part name="parameters" element="tns:SayHello"/></message>
+  <message name="SayHelloReply"><part name="parameters" element="tns:SayHelloResponse"/></message>
+  <portType name="Greeter">
+    <operation name="SayHello"><input message="tns:SayHelloRequest"/><output message="tns:SayHelloReply"/></operation>
+  </portType>
+  <binding name="Greeter" type="tns:Greeter">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <operation name="SayHello">
+      <soap:operation soapAction="urn:greeter:SayHello"/>
+      <input><soap:body use="literal"/></input>
+      <output><soap:body use="literal"/></output>
+    </operation>
+  </binding>
+  <service name="Greeter">
+    <port name="Greeter" binding="tns:Greeter"><soap:address location="http://127.0.0.1:5002/greeter"/></port>
+  </service>
+</definitions>

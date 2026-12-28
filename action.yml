@@ -111,14 +111,19 @@ runs:
       run: |
         set -euo pipefail
 
-        GRPC=false
+        EXTRA=""
         case "$SCHEMA" in
-          grpc://*|grpcs://*|*.binpb|*.pb|*.protoset|*.desc) GRPC=true ;;
+          grpc://*|grpcs://*|*.binpb|*.pb|*.protoset|*.desc) EXTRA=grpc ;;
         esac
-        echo "grpc=$GRPC" >> "$GITHUB_OUTPUT"
+        # `api.wsdl`, `?wsdl`, `?WSDL`, `?singleWsdl`. No `${SCHEMA,,}`: macOS runners ship bash 3.2
+        WSDL='\.wsdl($|\?)|[?&](single)?wsdl($|[=&])'
+        if [[ "$(tr '[:upper:]' '[:lower:]' <<< "$SCHEMA")" =~ $WSDL ]]; then
+          EXTRA=soap
+        fi
+        echo "extra=$EXTRA" >> "$GITHUB_OUTPUT"
 
-        if [[ "$GRPC" == "true" && "$COVERAGE" == "true" ]]; then
-          echo "::notice::tracecov does not support gRPC, skipping schema coverage"
+        if [[ -n "$EXTRA" && "$COVERAGE" == "true" ]]; then
+          echo "::notice::tracecov does not support gRPC or SOAP, skipping schema coverage"
           COVERAGE=false
         fi
         if [[ "$COVERAGE" == "true" && "$VERSION" =~ ^([0-9]+)\.([0-9]+) ]] \
@@ -135,19 +140,23 @@ runs:
     - run: |
         set -euo pipefail
 
-        if [[ "$GRPC" == "true" ]]; then
-          PACKAGE="schemathesis[grpc]"
-          MINIMUM="4.33.0"
+        PACKAGE="schemathesis"
+        if [[ -n "$EXTRA" ]]; then
+          PACKAGE="schemathesis[$EXTRA]"
+        fi
+        if [[ "$EXTRA" == "grpc" ]]; then
+          MINIMUM=">=4.33.0"
+        elif [[ "$EXTRA" == "soap" ]]; then
+          MINIMUM=">4.36.5"
         else
-          PACKAGE="schemathesis"
-          MINIMUM="4.11.1"
+          MINIMUM=">=4.11.1"
           if [[ "$COVERAGE" == "true" ]]; then
-            MINIMUM="4.15.0"
+            MINIMUM=">=4.15.0"
           fi
         fi
 
         if [[ "$VERSION" == "latest" ]]; then
-          BASE_SPEC="$PACKAGE>=$MINIMUM,<5.0"
+          BASE_SPEC="$PACKAGE$MINIMUM,<5.0"
         else
           BASE_SPEC="$PACKAGE==$VERSION"
         fi
@@ -160,7 +169,7 @@ runs:
       shell: bash
       env:
         VERSION: ${{ inputs.version }}
-        GRPC: ${{ steps.target.outputs.grpc }}
+        EXTRA: ${{ steps.target.outputs.extra }}
         COVERAGE: ${{ steps.target.outputs.coverage }}
     - id: hooks
       run: |
